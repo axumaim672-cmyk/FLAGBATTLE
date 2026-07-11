@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FLAG BATTLE - Square Flags</title>
+    <style>
+        :root {
+            --primary-bg: radial-gradient(circle, #080d1a 0%, #02040a 100%);
+            --light-bg: radial-gradient(circle, #f8fafc 0%, #e2e8f0 100%);
+            --panel-glass: rgba(255, 255, 255, 0.06);
+            --panel-border: rgba(255, 255, 255, 0.12);
+            --text-color: #f8fafc;
+            --accent-color: #38bdf8;
+            --shadow-color: rgba(0, 0, 0, 0.6);
+        }
+
+        .light-mode {
+            --primary-bg: var(--light-bg);
+            --panel-glass: rgba(15, 23, 42, 0.05);
+            --panel-border: rgba(15, 23, 42, 0.08);
+            --text-color: #0f172a;
+            --accent-color: #0284c7;
+            --shadow-color: rgba(0, 0, 0, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--primary-bg);
+            color: var(--text-color);
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            z-index: 1;
+        }
+
+        /* Glassmorphism Overlays */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            background: rgba(2, 4, 10, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .light-mode .overlay-screen {
+            background: rgba(248, 250, 252, 0.7);
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        .panel {
+            background: var(--panel-glass);
+            border: 1px solid var(--panel-border);
+            border-radius: 24px;
+            padding: 40px;
+            width: 90%;
+            max-width: 480px;
+            text-align: center;
+            box-shadow: 0 20px 50px var(--shadow-color);
+        }
+
+        h1.glowing-title {
+            font-size: 3.2rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 50%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3));
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px 28px;
+            margin: 12px 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            color: #ffffff;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            box-shadow: 0 4px 15px rgba(2, 132, 199, 0.3);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(2, 132, 199, 0.5);
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+        }
+
+        .btn-secondary {
+            background: var(--panel-glass);
+            border: 1px solid var(--panel-border);
+            color: var(--text-color);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--text-color);
+        }
+
+        /* HUD layout top bar */
+        #hud-container {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 25px;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .hud-panel {
+            background: var(--panel-glass);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 10px 18px;
+            border-radius: 14px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 8px 32px var(--shadow-color);
+            pointer-events: auto;
+        }
+
+        .hud-value {
+            color: var(--accent-color);
+            font-weight: 800;
+            font-size: 1.05rem;
+        }
+
+        .hud-controls {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            border: 1px solid var(--panel-border);
+            background: var(--panel-glass);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: all 0.2s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            transform: scale(1.05);
+        }
+
+        /* Settings adjustments */
+        .settings-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .settings-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .settings-row label {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .settings-row input[type="range"] {
+            width: 120px;
+            accent-color: var(--accent-color);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 42px;
+            height: 22px;
+        }
+
+        .switch input { opacity: 0; width: 0; height: 0; }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(255, 255, 255, 0.2);
+            transition: .3s;
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider { background-color: var(--accent-color); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        /* Custom Winner Screen Badge */
+        .winner-badge-container {
+            margin: 20px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .winner-canvas-wrapper {
+            width: 130px;
+            height: 130px;
+            background: #ffffff;
+            border-radius: 16px; /* Matches square flag design */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 40px rgba(251, 191, 36, 0.6);
+            border: 6px solid #fbbf24;
+            overflow: hidden;
+        }
+
+        .winner-name {
+            font-size: 2rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            margin-top: 15px;
+            color: #fbbf24;
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.4);
+            text-transform: uppercase;
+        }
+
+        .trophy-glow {
+            font-size: 2.8rem;
+            animation: bounce 1.2s infinite alternate;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-8px); }
+        }
+
+        @media(max-width: 600px) {
+            h1.glowing-title { font-size: 2.2rem; }
+            .panel { padding: 22px; }
+            .hud-panel { font-size: 0.75rem; padding: 6px 12px; }
+            .icon-btn { width: 36px; height: 36px; font-size: 0.95rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Render Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD Panel -->
+        <div id="hud-container">
+            <div class="hud-panel">
+                <div>Remaining: <span id="hud-remaining" class="hud-value">185</span></div>
+                <div>Round: <span id="hud-round" class="hud-value">1</span></div>
+                <div>FPS: <span id="hud-fps" class="hud-value">60</span></div>
+            </div>
+            <div class="hud-controls">
+                <button class="icon-btn" id="hud-pause-btn" title="Pause/Play">⏸</button>
+                <button class="icon-btn" id="hud-shake-btn" title="Shake Arena">🌀</button>
+                <button class="icon-btn" id="hud-restart-btn" title="Restart Game">🔄</button>
+                <button class="icon-btn" id="hud-home-btn" title="Home Screen">🏠</button>
+            </div>
+        </div>
+
+        <!-- HOME SCREEN -->
+        <div id="home-screen" class="overlay-screen">
+            <div class="panel">
+                <h1 class="glowing-title">FLAG BATTLE</h1>
+                <p style="margin-top:-15px; margin-bottom: 25px; opacity:0.8; font-size:0.95rem; letter-spacing:1px; color: var(--accent-color);">ALL WORLD COUNTRIES</p>
+                
+                <button class="btn" id="play-btn">Start Simulation</button>
+                <button class="btn btn-secondary" id="settings-btn">Settings</button>
+
+                <div style="display: flex; justify-content: center; gap: 15px; margin-top: 20px;">
+                    <button class="icon-btn" id="sound-toggle-btn" title="Toggle Sound">🔊</button>
+                    <button class="icon-btn" id="music-toggle-btn" title="Toggle Music">🎵</button>
+                    <button class="icon-btn" id="theme-toggle-btn" title="Toggle Theme">🌙</button>
+                </div>
+                <div style="font-size: 0.8rem; opacity: 0.4; margin-top: 25px;">v1.4.0 • Ultra HD Square Flags & Smooth Physics</div>
+            </div>
+        </div>
+
+        <!-- SETTINGS SCREEN -->
+        <div id="settings-screen" class="overlay-screen hidden">
+            <div class="panel">
+                <h2>Simulation Options</h2>
+                <div class="settings-grid">
+                    <div class="settings-row">
+                        <label for="volume-sound">Sound Volume</label>
+                        <input type="range" id="volume-sound" min="0" max="100" value="60">
+                    </div>
+                    <div class="settings-row">
+                        <label for="volume-music">Music Volume</label>
+                        <input type="range" id="volume-music" min="0" max="100" value="30">
+                    </div>
+                    <div class="settings-row">
+                        <label for="arena-speed">Rotation Multiplier</label>
+                        <input type="range" id="arena-speed" min="5" max="30" value="12">
+                    </div>
+                    <div class="settings-row">
+                        <label for="gravity-strength">Gravity</label>
+                        <input type="range" id="gravity-strength" min="0" max="40" value="16">
+                    </div>
+                    <div class="settings-row">
+                        <label for="physics-bounciness">Elasticity</label>
+                        <input type="range" id="physics-bounciness" min="50" max="100" value="85">
+                    </div>
+                    <div class="settings-row">
+                        <label for="dark-mode">Dark Theme</label>
+                        <label class="switch">
+                            <input type="checkbox" id="dark-mode" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <button class="btn" id="settings-back-btn">Save & Apply</button>
+            </div>
+        </div>
+
+        <!-- WINNER SCREEN -->
+        <div id="winner-screen" class="overlay-screen hidden">
+            <div class="panel" style="border: 3px solid #fbbf24;">
+                <div class="trophy-glow">🏆</div>
+                <h2 style="color: #fbbf24; letter-spacing: 2px;">CHAMPION</h2>
+                
+                <div class="winner-badge-container">
+                    <div class="winner-canvas-wrapper">
+                        <canvas id="winnerFlagCanvas" width="130" height="130"></canvas>
+                    </div>
+                    <div id="winner-country-name" class="winner-name">BANGLADESH</div>
+                </div>
+
+                <div id="winner-stats" style="margin: 15px 0; font-size: 0.95rem; opacity: 0.8;">
+                    Winner: <span id="stat-region" style="color:var(--accent-color); font-weight:700;">Global Champion</span>
+                </div>
+
+                <button class="btn" id="winner-play-again">Restart Battle</button>
+                <button class="btn btn-secondary" id="winner-home">Main Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Web Audio API Procedural Synthesizer ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.soundEnabled = true;
+                this.musicEnabled = true;
+                this.soundVolume = 0.6;
+                this.musicVolume = 0.3;
+                this.musicInterval = null;
+                this.musicStep = 0;
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                this.ctx = new AudioCtx();
+                this.startMusic();
+            }
+
+            playClick() {
+                if (!this.soundEnabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.frequency.setValueAtTime(900, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.08);
+                gain.gain.setValueAtTime(this.soundVolume * 0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.start(); osc.stop(now + 0.09);
+            }
+
+            playBounce(v) {
+                if (!this.soundEnabled || !this.ctx) return;
+                const vol = Math.min(v / 7, 1);
+                if (vol < 0.1) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140 + Math.random() * 60, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.06);
+                gain.gain.setValueAtTime(this.soundVolume * 0.15 * vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.06);
+                osc.start(); osc.stop(now + 0.07);
+            }
+
+            playOut() {
+                if (!this.soundEnabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.3);
+                gain.gain.setValueAtTime(this.soundVolume * 0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(); osc.stop(now + 0.32);
+            }
+
+            playWin() {
+                if (!this.soundEnabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((pitch, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.frequency.setValueAtTime(pitch, now + i * 0.1);
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(this.soundVolume * 0.2, now + i * 0.1 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + i * 0.1 + 0.4);
+                    osc.start(now + i * 0.1); osc.stop(now + i * 0.1 + 0.45);
+                });
+            }
+
+            startMusic() {
+                if (this.musicInterval) clearInterval(this.musicInterval);
+                this.musicInterval = setInterval(() => {
+                    if (!this.musicEnabled || !this.ctx || this.ctx.state === 'suspended') return;
+                    const now = this.ctx.currentTime;
+                    const chord = [130.81, 164.81, 196.00, 220.00];
+                    const pitch = chord[this.musicStep % chord.length];
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(pitch, now);
+                    gain.gain.setValueAtTime(this.musicVolume * 0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+                    osc.start(); osc.stop(now + 0.85);
+                    this.musicStep++;
+                }, 900);
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        // --- Complete Global Countries Database (~185 Sovereign Countries) ---
+        const COUNTRIES = [
+            { name: "Afghanistan", code: "AFG", alpha2: "af", emoji: "🇦🇫" },
+            { name: "Albania", code: "ALB", alpha2: "al", emoji: "🇦🇱" },
+            { name: "Algeria", code: "DZA", alpha2: "dz", emoji: "🇩🇿" },
+            { name: "Andorra", code: "AND", alpha2: "ad", emoji: "🇦🇩" },
+            { name: "Angola", code: "AGO", alpha2: "ao", emoji: "🇦🇴" },
+            { name: "Antigua & Barbuda", code: "ATG", alpha2: "ag", emoji: "🇦🇬" },
+            { name: "Argentina", code: "ARG", alpha2: "ar", emoji: "🇦🇷" },
+            { name: "Armenia", code: "ARM", alpha2: "am", emoji: "🇦🇲" },
+            { name: "Australia", code: "AUS", alpha2: "au", emoji: "🇦🇺" },
+            { name: "Austria", code: "AUT", alpha2: "at", emoji: "🇦🇹" },
+            { name: "Azerbaijan", code: "AZE", alpha2: "az", emoji: "🇦🇿" },
+            { name: "Bahamas", code: "BHS", alpha2: "bs", emoji: "🇧🇸" },
+            { name: "Bahrain", code: "BHR", alpha2: "bh", emoji: "🇧🇭" },
+            { name: "Bangladesh", code: "BGD", alpha2: "bd", emoji: "🇧🇩" },
+            { name: "Barbados", code: "BRB", alpha2: "bb", emoji: "🇧🇧" },
+            { name: "Belarus", code: "BLR", alpha2: "by", emoji: "🇧🇾" },
+            { name: "Belgium", code: "BEL", alpha2: "be", emoji: "🇧🇪" },
+            { name: "Belize", code: "BLZ", alpha2: "bz", emoji: "🇧🇿" },
+            { name: "Benin", code: "BEN", alpha2: "bj", emoji: "🇧🇯" },
+            { name: "Bhutan", code: "BTN", alpha2: "bt", emoji: "🇧🇹" },
+            { name: "Bolivia", code: "BOL", alpha2: "bo", emoji: "🇧🇴" },
+            { name: "Bosnia & Herzegovina", code: "BIH", alpha2: "ba", emoji: "🇧🇦" },
+            { name: "Botswana", code: "BWA", alpha2: "bw", emoji: "🇧🇼" },
+            { name: "Brazil", code: "BRA", alpha2: "br", emoji: "🇧🇷" },
+            { name: "Brunei", code: "BRN", alpha2: "bn", emoji: "🇧🇳" },
+            { name: "Bulgaria", code: "BGR", alpha2: "bg", emoji: "🇧🇬" },
+            { name: "Burkina Faso", code: "BFA", alpha2: "bf", emoji: "🇧🇫" },
+            { name: "Burundi", code: "BDI", alpha2: "bi", emoji: "🇧🇮" },
+            { name: "Cabo Verde", code: "CPV", alpha2: "cv", emoji: "🇨🇻" },
+            { name: "Cambodia", code: "KHM", alpha2: "kh", emoji: "🇰🇭" },
+            { name: "Cameroon", code: "CMR", alpha2: "cm", emoji: "🇨🇲" },
+            { name: "Canada", code: "CAN", alpha2: "ca", emoji: "🇨🇦" },
+            { name: "Central African Rep.", code: "CAF", alpha2: "cf", emoji: "🇨🇫" },
+            { name: "Chad", code: "TCD", alpha2: "td", emoji: "🇹🇩" },
+            { name: "Chile", code: "CHL", alpha2: "cl", emoji: "🇨🇱" },
+            { name: "China", code: "CHN", alpha2: "cn", emoji: "🇨🇳" },
+            { name: "Colombia", code: "COL", alpha2: "co", emoji: "🇨🇴" },
+            { name: "Comoros", code: "COM", alpha2: "km", emoji: "🇰🇲" },
+            { name: "Congo (Brazzaville)", code: "COG", alpha2: "cg", emoji: "🇨🇬" },
+            { name: "Congo (Kinshasa)", code: "COD", alpha2: "cd", emoji: "🇨🇩" },
+            { name: "Costa Rica", code: "CRI", alpha2: "cr", emoji: "🇨🇷" },
+            { name: "Croatia", code: "HRV", alpha2: "hr", emoji: "🇭🇷" },
+            { name: "Cuba", code: "CUB", alpha2: "cu", emoji: "🇨🇺" },
+            { name: "Cyprus", code: "CYP", alpha2: "cy", emoji: "🇨🇾" },
+            { name: "Czechia", code: "CZE", alpha2: "cz", emoji: "🇨🇿" },
+            { name: "Denmark", code: "DNK", alpha2: "dk", emoji: "🇩🇰" },
+            { name: "Djibouti", code: "DJI", alpha2: "dj", emoji: "🇩🇯" },
+            { name: "Dominica", code: "DMA", alpha2: "dm", emoji: "🇩🇲" },
+            { name: "Dominican Republic", code: "DOM", alpha2: "do", emoji: "🇩🇴" },
+            { name: "Ecuador", code: "ECU", alpha2: "ec", emoji: "🇪🇨" },
+            { name: "Egypt", code: "EGY", alpha2: "eg", emoji: "🇪🇬" },
+            { name: "El Salvador", code: "SLV", alpha2: "sv", emoji: "🇸🇻" },
+            { name: "Equatorial Guinea", code: "GNQ", alpha2: "gq", emoji: "🇬🇶" },
+            { name: "Eritrea", code: "ERI", alpha2: "er", emoji: "🇪🇷" },
+            { name: "Estonia", code: "EST", alpha2: "ee", emoji: "🇪🇪" },
+            { name: "Eswatini", code: "SWZ", alpha2: "sz", emoji: "🇸🇿" },
+            { name: "Ethiopia", code: "ETH", alpha2: "et", emoji: "🇪🇹" },
+            { name: "Fiji", code: "FJI", alpha2: "fj", emoji: "🇫🇯" },
+            { name: "Finland", code: "FIN", alpha2: "fi", emoji: "🇫🇮" },
+            { name: "France", code: "FRA", alpha2: "fr", emoji: "🇫🇷" },
+            { name: "Gabon", code: "GAB", alpha2: "ga", emoji: "🇬🇦" },
+            { name: "Gambia", code: "GMB", alpha2: "gm", emoji: "🇬🇲" },
+            { name: "Georgia", code: "GEO", alpha2: "ge", emoji: "🇬🇪" },
+            { name: "Germany", code: "DEU", alpha2: "de", emoji: "🇩🇪" },
+            { name: "Ghana", code: "GHA", alpha2: "gh", emoji: "🇬🇭" },
+            { name: "Greece", code: "GRC", alpha2: "gr", emoji: "🇬🇷" },
+            { name: "Grenada", code: "GRD", alpha2: "gd", emoji: "🇬🇩" },
+            { name: "Guatemala", code: "GTM", alpha2: "gt", emoji: "🇬🇹" },
+            { name: "Guinea", code: "GIN", alpha2: "gn", emoji: "🇬🇳" },
+            { name: "Guinea-Bissau", code: "GNB", alpha2: "gw", emoji: "🇬🇼" },
+            { name: "Guyana", code: "GUY", alpha2: "gy", emoji: "🇬🇾" },
+            { name: "Haiti", code: "HTI", alpha2: "ht", emoji: "🇭🇹" },
+            { name: "Honduras", code: "HND", alpha2: "hn", emoji: "🇭🇳" },
+            { name: "Hungary", code: "HUN", alpha2: "hu", emoji: "🇭🇺" },
+            { name: "Iceland", code: "ISL", alpha2: "is", emoji: "🇮🇸" },
+            { name: "India", code: "IND", alpha2: "in", emoji: "🇮🇳" },
+            { name: "Indonesia", code: "IDN", alpha2: "id", emoji: "🇮🇩" },
+            { name: "Iran", code: "IRN", alpha2: "ir", emoji: "🇮🇷" },
+            { name: "Iraq", code: "IRQ", alpha2: "iq", emoji: "🇮🇶" },
+            { name: "Ireland", code: "IRL", alpha2: "ie", emoji: "🇮🇪" },
+            { name: "Israel", code: "ISR", alpha2: "il", emoji: "🇮🇱" },
+            { name: "Italy", code: "ITA", alpha2: "it", emoji: "🇮🇹" },
+            { name: "Jamaica", code: "JAM", alpha2: "jm", emoji: "🇯🇲" },
+            { name: "Japan", code: "JPN", alpha2: "jp", emoji: "🇯🇵" },
+            { name: "Jordan", code: "JOR", alpha2: "jo", emoji: "🇯🇴" },
+            { name: "Kazakhstan", code: "KAZ", alpha2: "kz", emoji: "🇰🇿" },
+            { name: "Kenya", code: "KEN", alpha2: "ke", emoji: "🇰🇪" },
+            { name: "Kiribati", code: "KIR", alpha2: "ki", emoji: "🇰🇮" },
+            { name: "Kuwait", code: "KWT", alpha2: "kw", emoji: "🇰🇼" },
+            { name: "Kyrgyzstan", code: "KGZ", alpha2: "kg", emoji: "🇰🇬" },
+            { name: "Laos", code: "LAO", alpha2: "la", emoji: "🇱🇦" },
+            { name: "Latvia", code: "LVA", alpha2: "lv", emoji: "🇱🇻" },
+            { name: "Lebanon", code: "LBN", alpha2: "lb", emoji: "🇱🇧" },
+            { name: "Lesotho", code: "LSO", alpha2: "ls", emoji: "🇱🇸" },
+            { name: "Liberia", code: "LBR", alpha2: "lr", emoji: "🇱🇷" },
+            { name: "Libya", code: "LBY", alpha2: "ly", emoji: "🇱🇾" },
+            { name: "Liechtenstein", code: "LIE", alpha2: "li", emoji: "🇱🇮" },
+            { name: "Lithuania", code: "LTU", alpha2: "lt", emoji: "🇱🇹" },
+            { name: "Luxembourg", code: "LUX", alpha2: "lu", emoji: "🇱🇺" },
+            { name: "Madagascar", code: "MDG", alpha2: "mg", emoji: "🇲🇬" },
+            { name: "Malawi", code: "MWI", alpha2: "mw", emoji: "🇲🇼" },
+            { name: "Malaysia", code: "MYS", alpha2: "my", emoji: "🇲🇾" },
+            { name: "Maldives", code: "MDV", alpha2: "mv", emoji: "🇲🇻" },
+            { name: "Mali", code: "MLI", alpha2: "ml", emoji: "🇲🇱" },
+            { name: "Malta", code: "MLT", alpha2: "mt", emoji: "🇲🇹" },
+            { name: "Marshall Islands", code: "MHL", alpha2: "mh", emoji: "🇲🇭" },
+            { name: "Mauritania", code: "MRT", alpha2: "mr", emoji: "🇲🇷" },
+            { name: "Mauritius", code: "MUS", alpha2: "mu", emoji: "🇲🇺" },
+            { name: "Mexico", code: "MEX", alpha2: "mx", emoji: "🇲🇽" },
+            { name: "Micronesia", code: "FSM", alpha2: "fm", emoji: "🇫🇲" },
+            { name: "Moldova", code: "MDA", alpha2: "md", emoji: "🇲🇩" },
+            { name: "Monaco", code: "MCO", alpha2: "mc", emoji: "🇲🇨" },
+            { name: "Mongolia", code: "MNG", alpha2: "mn", emoji: "🇲🇳" },
+            { name: "Montenegro", code: "MNE", alpha2: "me", emoji: "🇲🇪" },
+            { name: "Morocco", code: "MAR", alpha2: "ma", emoji: "🇲🇦" },
+            { name: "Mozambique", code: "MOZ", alpha2: "mz", emoji: "🇲🇿" },
+            { name: "Myanmar", code: "MMR", alpha2: "mm", emoji: "🇲🇲" },
+            { name: "Namibia", code: "NAM", alpha2: "na", emoji: "🇳🇦" },
+            { name: "Nauru", code: "NRU", alpha2: "nr", emoji: "🇳🇷" },
+            { name: "Nepal", code: "NPL", alpha2: "np", emoji: "🇳🇵" },
+            { name: "Netherlands", code: "NLD", alpha2: "nl", emoji: "🇳🇱" },
+            { name: "New Zealand", code: "NZL", alpha2: "nz", emoji: "🇳🇿" },
+            { name: "Nicaragua", code: "NIC", alpha2: "ni", emoji: "🇳🇮" },
+            { name: "Niger", code: "NER", alpha2: "ne", emoji: "🇳🇪" },
+            { name: "Nigeria", code: "NGA", alpha2: "ng", emoji: "🇳🇬" },
+            { name: "North Korea", code: "PRK", alpha2: "kp", emoji: "🇰🇵" },
+            { name: "North Macedonia", code: "MKD", alpha2: "mk", emoji: "🇲🇰" },
+            { name: "Norway", code: "NOR", alpha2: "no", emoji: "🇳🇴" },
+            { name: "Oman", code: "OMN", alpha2: "om", emoji: "🇴🇲" },
+            { name: "Pakistan", code: "PAK", alpha2: "pk", emoji: "🇵🇰" },
+            { name: "Palau", code: "PLW", alpha2: "pw", emoji: "🇵🇼" },
+            { name: "Panama", code: "PAN", alpha2: "pa", emoji: "🇵🇦" },
+            { name: "Papua New Guinea", code: "PNG", alpha2: "pg", emoji: "🇵🇬" },
+            { name: "Paraguay", code: "PRY", alpha2: "py", emoji: "🇵🇾" },
+            { name: "Peru", code: "PER", alpha2: "pe", emoji: "🇵🇪" },
+            { name: "Philippines", code: "PHL", alpha2: "ph", emoji: "🇵🇭" },
+            { name: "Poland", code: "POL", alpha2: "pl", emoji: "🇵🇱" },
+            { name: "Portugal", code: "PRT", alpha2: "pt", emoji: "🇵🇹" },
+            { name: "Qatar", code: "QAT", alpha2: "qa", emoji: "🇶🇦" },
+            { name: "Romania", code: "ROU", alpha2: "ro", emoji: "🇷🇴" },
+            { name: "Russia", code: "RUS", alpha2: "ru", emoji: "🇷🇺" },
+            { name: "Rwanda", code: "RWA", alpha2: "rw", emoji: "🇷🇼" },
+            { name: "Saint Kitts & Nevis", code: "KNA", alpha2: "kn", emoji: "🇰🇳" },
+            { name: "Saint Lucia", code: "LCA", alpha2: "lc", emoji: "🇱🇨" },
+            { name: "Samoa", code: "WSM", alpha2: "ws", emoji: "🇼🇸" },
+            { name: "San Marino", code: "SMR", alpha2: "sm", emoji: "🇸🇲" },
+            { name: "Sao Tome & Principe", code: "STP", alpha2: "st", emoji: "🇸🇹" },
+            { name: "Saudi Arabia", code: "SAU", alpha2: "sa", emoji: "🇸🇦" },
+            { name: "Senegal", code: "SEN", alpha2: "sn", emoji: "🇸🇳" },
+            { name: "Serbia", code: "SRB", alpha2: "rs", emoji: "🇷🇸" },
+            { name: "Seychelles", code: "SYC", alpha2: "sc", emoji: "🇸🇨" },
+            { name: "Sierra Leone", code: "SLE", alpha2: "sl", emoji: "🇸🇱" },
+            { name: "Singapore", code: "SGP", alpha2: "sg", emoji: "🇸🇬" },
+            { name: "Slovakia", code: "SVK", alpha2: "sk", emoji: "🇸🇰" },
+            { name: "Slovenia", code: "SVN", alpha2: "si", emoji: "🇸🇮" },
+            { name: "Solomon Islands", code: "SLB", alpha2: "sb", emoji: "🇸🇧" },
+            { name: "Somalia", code: "SOM", alpha2: "so", emoji: "🇸🇴" },
+            { name: "South Africa", code: "ZAF", alpha2: "za", emoji: "🇿🇦" },
+            { name: "South Korea", code: "KOR", alpha2: "kr", emoji: "🇰🇷" },
+            { name: "South Sudan", code: "SSD", alpha2: "ss", emoji: "🇸🇸" },
+            { name: "Spain", code: "ESP", alpha2: "es", emoji: "🇪🇸" },
+            { name: "Sri Lanka", code: "LKA", alpha2: "lk", emoji: "🇱🇰" },
+            { name: "Sudan", code: "SDN", alpha2: "sd", emoji: "🇸🇩" },
+            { name: "Suriname", code: "SUR", alpha2: "sr", emoji: "🇸🇷" },
+            { name: "Sweden", code: "SWE", alpha2: "se", emoji: "🇸🇪" },
+            { name: "Switzerland", code: "CHE", alpha2: "ch", emoji: "🇨🇭" },
+            { name: "Syria", code: "SYR", alpha2: "sy", emoji: "🇸🇾" },
+            { name: "Tajikistan", code: "TJK", alpha2: "tj", emoji: "🇹🇯" },
+            { name: "Tanzania", code: "TZA", alpha2: "tz", emoji: "🇹🇿" },
+            { name: "Thailand", code: "THA", alpha2: "th", emoji: "🇹🇭" },
+            { name: "Timor-Leste", code: "TLS", alpha2: "tl", emoji: "🇹🇱" },
+            { name: "Togo", code: "TGO", alpha2: "tg", emoji: "🇹🇬" },
+            { name: "Tonga", code: "TON", alpha2: "to", emoji: "🇹🇴" },
+            { name: "Trinidad & Tobago", code: "TTO", alpha2: "tt", emoji: "🇹🇹" },
+            { name: "Tunisia", code: "TUN", alpha2: "tn", emoji: "🇹🇳" },
+            { name: "Turkey", code: "TUR", alpha2: "tr", emoji: "🇹🇷" },
+            { name: "Turkmenistan", code: "TKM", alpha2: "tm", emoji: "🇹🇲" },
+            { name: "Tuvalu", code: "TUV", alpha2: "tv", emoji: "🇹🇻" },
+            { name: "Uganda", code: "UGA", alpha2: "ug", emoji: "🇺🇬" },
+            { name: "Ukraine", code: "UKR", alpha2: "ua", emoji: "🇺🇦" },
+            { name: "UAE", code: "ARE", alpha2: "ae", emoji: "🇦🇪" },
+            { name: "United Kingdom", code: "GBR", alpha2: "gb", emoji: "🇬🇧" },
+            { name: "United States", code: "USA", alpha2: "us", emoji: "🇺🇸" },
+            { name: "Uruguay", code: "URY", alpha2: "uy", emoji: "🇺🇾" },
+            { name: "Uzbekistan", code: "UZB", alpha2: "uz", emoji: "🇺🇿" },
+            { name: "Vanuatu", code: "VUT", alpha2: "vu", emoji: "🇻🇺" },
+            { name: "Vatican City", code: "VAT", alpha2: "va", emoji: "🇻🇦" },
+            { name: "Venezuela", code: "VEN", alpha2: "ve", emoji: "🇻🇪" },
+            { name: "Vietnam", code: "VNM", alpha2: "vn", emoji: "🇻🇳" },
+            { name: "Yemen", code: "YEM", alpha2: "ye", emoji: "🇾🇪" },
+            { name: "Zambia", code: "ZMB", alpha2: "zm", emoji: "🇿🇲" },
+            { name: "Zimbabwe", code: "ZWE", alpha2: "zw", emoji: "🇿🇼" }
+        ];
+
+        // --- Flag Caching Handler ---
+        const flagImageCache = {};
+
+        function getFlagImage(alpha2) {
+            const code = alpha2.toLowerCase();
+            if (flagImageCache[code]) {
+                return flagImageCache[code];
+            }
+            const img = new Image();
+            img.src = `https://flagcdn.com/w80/${code}.png`;
+            img.onload = () => { img.loaded = true; };
+            img.onerror = () => { img.loaded = false; img.error = true; };
+            flagImageCache[code] = img;
+            return img;
+        }
+
+        // --- Custom Renderer supporting Offline Fallbacks with SQUARE designs ---
+        function drawSquareFlag(ctx, country, x, y, r, angle) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle); // Dynamic physical rotation of square flags
+
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(-r, -r, r * 2, r * 2, 5); // Smooth 5px rounded corners
+            } else {
+                ctx.rect(-r, -r, r * 2, r * 2);
+            }
+            ctx.clip();
+
+            const img = getFlagImage(country.alpha2);
+
+            if (img.complete && img.loaded) {
+                // Online HD Vector Flag rendered directly inside square clip
+                ctx.drawImage(img, -r, -r, r * 2, r * 2);
+            } else {
+                // Offline Fallback - dynamic colorful background
+                const grad = ctx.createLinearGradient(-r, -r, r, r);
+                grad.addColorStop(0, "#2563eb");
+                grad.addColorStop(1, "#1d4ed8");
+                ctx.fillStyle = grad;
+                ctx.fillRect(-r, -r, r * 2, r * 2);
+            }
+
+            // Crisp thin overlay border
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(-r, -r, r * 2, r * 2, 5);
+            } else {
+                ctx.rect(-r, -r, r * 2, r * 2);
+            }
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // --- Game Setup Configuration ---
+        const CANVAS = document.getElementById("gameCanvas");
+        const CTX = CANVAS.getContext("2d");
+
+        let physicsSettings = {
+            gravity: 0.16,
+            bounciness: 0.85,
+            friction: 0.994,
+            rotationSpeed: 0.012,
+            shakePower: 12
+        };
+
+        let gameState = {
+            active: false,
+            paused: false,
+            flags: [],
+            arenaRadius: 240,
+            arenaYOffset: 0.5, 
+            arenaAngle: 0,
+            gapWidth: 0.55, 
+            round: 1,
+            eliminatedCount: 0,
+            nextSpeedChange: 0,
+            lastFrameTime: 0,
+            fps: 60
+        };
+
+        class FlagActiveEntity {
+            constructor(country, x, y, radius) {
+                this.country = country;
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 4.5;
+                this.vy = (Math.random() - 0.5) * 4.5;
+                this.radius = radius; // Circular physical radius remains optimized for collision stability
+                this.mass = radius * radius;
+                this.angle = Math.random() * Math.PI * 2;
+                this.angularVelocity = (Math.random() - 0.5) * 0.08;
+            }
+
+            update() {
+                this.vy += physicsSettings.gravity;
+                this.vx *= physicsSettings.friction;
+                this.vy *= physicsSettings.friction;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.angle += this.angularVelocity;
+            }
+
+            draw(ctx) {
+                drawSquareFlag(ctx, this.country, this.x, this.y, this.radius, this.angle);
+            }
+        }
+
+        // Responsive Sizing scaling
+        function resizeCanvas() {
+            const size = Math.min(window.innerWidth, window.innerHeight);
+            const scale = window.devicePixelRatio || 1;
+            
+            CANVAS.width = size * scale;
+            CANVAS.height = size * scale;
+            CANVAS.style.width = size + "px";
+            CANVAS.style.height = size + "px";
+
+            CTX.scale(scale, scale);
+            gameState.arenaRadius = (size / 2) * 0.85;
+        }
+
+        window.addEventListener("resize", resizeCanvas);
+
+        // Spawning arrangement of world flags
+        function initializeArena() {
+            gameState.flags = [];
+            gameState.round = 1;
+            gameState.eliminatedCount = 0;
+
+            const size = Math.min(window.innerWidth, window.innerHeight);
+            const cx = size / 2;
+            const cy = size * gameState.arenaYOffset;
+            
+            // LARGER flag dimensions (increased scaling index)
+            const radius = Math.max(9, Math.min(13, gameState.arenaRadius / 18));
+
+            let spawned = 0;
+            let currentRing = 1;
+
+            while (spawned < COUNTRIES.length) {
+                const ringRadius = currentRing * (radius * 2.15); // Expanded ring bounds
+                const circumference = 2 * Math.PI * ringRadius;
+                const ringCapacity = Math.floor(circumference / (radius * 2.25));
+
+                for (let i = 0; i < ringCapacity && spawned < COUNTRIES.length; i++) {
+                    const angle = (i / ringCapacity) * Math.PI * 2;
+                    const fx = cx + Math.cos(angle) * ringRadius + (Math.random() - 0.5);
+                    const fy = cy + Math.sin(angle) * ringRadius + (Math.random() - 0.5);
+
+                    gameState.flags.push(new FlagActiveEntity(COUNTRIES[spawned], fx, fy, radius));
+                    spawned++;
+                }
+                currentRing++;
+            }
+
+            // Warm up cache loading
+            COUNTRIES.forEach(c => getFlagImage(c.alpha2));
+
+            updateHUD();
+        }
+
+        // --- Sweep & Prune Broadphase Collision Resolver ---
+        function resolveActiveCollisions() {
+            gameState.flags.sort((a, b) => a.x - b.x);
+
+            for (let i = 0; i < gameState.flags.length; i++) {
+                const f1 = gameState.flags[i];
+                for (let j = i + 1; j < gameState.flags.length; j++) {
+                    const f2 = gameState.flags[j];
+
+                    // Sweep bound check on X
+                    if (f2.x - f1.x > f1.radius + f2.radius) break;
+
+                    const dy = f2.y - f1.y;
+                    const minDist = f1.radius + f2.radius;
+                    const distSq = (f2.x - f1.x) * (f2.x - f1.x) + dy * dy;
+
+                    if (distSq < minDist * minDist) {
+                        const dist = Math.sqrt(distSq) || 0.1;
+                        const overlap = minDist - dist;
+                        const nx = (f2.x - f1.x) / dist;
+                        const ny = (f2.y - f1.y) / dist;
+
+                        f1.x -= nx * overlap * 0.5;
+                        f1.y -= ny * overlap * 0.5;
+                        f2.x += nx * overlap * 0.5;
+                        f2.y += ny * overlap * 0.5;
+
+                        const rvx = f2.vx - f1.vx;
+                        const rvy = f2.vy - f1.vy;
+                        const velAlongNormal = rvx * nx + rvy * ny;
+
+                        if (velAlongNormal < 0) {
+                            const impulse = -(1 + physicsSettings.bounciness) * velAlongNormal / (1/f1.mass + 1/f2.mass);
+                            f1.vx -= (impulse / f1.mass) * nx;
+                            f1.vy -= (impulse / f1.mass) * ny;
+                            f2.vx += (impulse / f2.mass) * nx;
+                            f2.vy += (impulse / f2.mass) * ny;
+
+                            if (Math.abs(velAlongNormal) > 1.0) audio.playBounce(Math.abs(velAlongNormal));
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Physics Processing Engine ---
+        function updatePhysics() {
+            const size = Math.min(window.innerWidth, window.innerHeight);
+            const cx = size / 2;
+            const cy = size * gameState.arenaYOffset;
+            const rad = gameState.arenaRadius;
+
+            // 1. Rotate Arena
+            gameState.arenaAngle += physicsSettings.rotationSpeed;
+            if (gameState.arenaAngle > Math.PI * 2) gameState.arenaAngle -= Math.PI * 2;
+
+            // Change speed dynamically
+            const now = Date.now();
+            if (now > gameState.nextSpeedChange) {
+                const baseSpeed = document.getElementById("arena-speed").value / 1000;
+                const dir = Math.random() > 0.5 ? 1 : -1;
+                physicsSettings.rotationSpeed = (baseSpeed + Math.random() * 0.008) * dir;
+                gameState.nextSpeedChange = now + 4000;
+            }
+
+            // 2. Flags State Process & Rebound boundaries
+            for (let i = gameState.flags.length - 1; i >= 0; i--) {
+                const flag = gameState.flags[i];
+                flag.update();
+
+                const dx = flag.x - cx;
+                const dy = flag.y - cy;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist + flag.radius >= rad) {
+                    let angle = Math.atan2(dy, dx);
+                    if (angle < 0) angle += Math.PI * 2;
+
+                    let relativeDiff = Math.atan2(Math.sin(angle - gameState.arenaAngle), Math.cos(angle - gameState.arenaAngle));
+
+                    if (Math.abs(relativeDiff) < (gameState.gapWidth / 2)) {
+                        if (dist - flag.radius > rad) {
+                            triggerElimination(flag, i);
+                            continue;
+                        }
+                    } else {
+                        const nx = -dx / dist;
+                        const ny = -dy / dist;
+
+                        flag.x = cx + nx * (rad - flag.radius) * -1;
+                        flag.y = cy + ny * (rad - flag.radius) * -1;
+
+                        const dot = flag.vx * nx + flag.vy * ny;
+                        flag.vx = (flag.vx - 2 * dot * nx) * physicsSettings.bounciness;
+                        flag.vy = (flag.vy - 2 * dot * ny) * physicsSettings.bounciness;
+
+                        const tx = -ny; const ty = nx;
+                        const tangentVel = physicsSettings.rotationSpeed * rad;
+                        flag.vx += tx * tangentVel * 0.15;
+                        flag.vy += ty * tangentVel * 0.15;
+
+                        if (Math.abs(dot) > 1.2) audio.playBounce(Math.abs(dot));
+                    }
+                }
+            }
+
+            // 3. Resolve Collisions using Sweep and Prune
+            resolveActiveCollisions();
+        }
+
+        // Clean elimination system with zero particle clutter
+        function triggerElimination(flag, index) {
+            gameState.flags.splice(index, 1);
+            gameState.eliminatedCount++;
+            audio.playOut();
+
+            // Progression rounds
+            if (gameState.eliminatedCount % 15 === 0) gameState.round++;
+            updateHUD();
+
+            // End game check
+            if (gameState.flags.length === 1) {
+                concludeGame(gameState.flags[0]);
+            }
+        }
+
+        function shakeArena() {
+            audio.playClick();
+            const size = Math.min(window.innerWidth, window.innerHeight);
+            const cx = size / 2;
+            const cy = size * gameState.arenaYOffset;
+
+            gameState.flags.forEach(flag => {
+                const dx = flag.x - cx;
+                const dy = flag.y - cy;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                
+                flag.vx += (dx / dist) * (Math.random() * physicsSettings.shakePower) + (Math.random() - 0.5) * 3;
+                flag.vy += (dy / dist) * (Math.random() * physicsSettings.shakePower) - (Math.random() * 3);
+            });
+        }
+
+        // --- Render Loops ---
+        function drawArena(size) {
+            const cx = size / 2;
+            const cy = size * gameState.arenaYOffset;
+            const rad = gameState.arenaRadius;
+
+            CTX.save();
+            const bgGradient = CTX.createRadialGradient(cx, cy, 10, cx, cy, rad);
+            if (document.body.classList.contains("light-mode")) {
+                bgGradient.addColorStop(0, "rgba(255, 255, 255, 0.4)");
+                bgGradient.addColorStop(1, "rgba(203, 213, 225, 0.45)");
+            } else {
+                bgGradient.addColorStop(0, "rgba(15, 23, 42, 0.4)");
+                bgGradient.addColorStop(1, "rgba(2, 4, 10, 0.7)");
+            }
+            CTX.fillStyle = bgGradient;
+            CTX.beginPath(); CTX.arc(cx, cy, rad, 0, Math.PI * 2); CTX.fill();
+
+            // Arena Glow Border
+            CTX.strokeStyle = "#38bdf8";
+            CTX.lineWidth = 9;
+            CTX.lineCap = "round";
+
+            const gapHalf = gameState.gapWidth / 2;
+            const startAngle = gameState.arenaAngle + gapHalf;
+            const endAngle = gameState.arenaAngle - gapHalf + (Math.PI * 2);
+
+            CTX.beginPath();
+            CTX.arc(cx, cy, rad, startAngle, endAngle);
+            CTX.stroke();
+
+            // Gap indicator caps
+            CTX.fillStyle = "#ef4444";
+            const startX = cx + Math.cos(startAngle) * rad;
+            const startY = cy + Math.sin(startAngle) * rad;
+            const endX = cx + Math.cos(endAngle) * rad;
+            const endY = cy + Math.sin(endAngle) * rad;
+
+            CTX.beginPath();
+            CTX.arc(startX, startY, 6, 0, Math.PI * 2);
+            CTX.arc(endX, endY, 6, 0, Math.PI * 2);
+            CTX.fill();
+
+            CTX.restore();
+        }
+
+        function drawFloatingBackgroundElements(size) {
+            if (gameState.active) return;
+            const cx = size / 2;
+            const cy = size / 2;
+            const t = Date.now() * 0.0003;
+
+            COUNTRIES.slice(0, 12).forEach((country, i) => {
+                const angle = (i / 12) * Math.PI * 2 + t;
+                const r = 160 + Math.sin(t + i) * 35;
+                const fx = cx + Math.cos(angle) * r;
+                const fy = cy + Math.sin(angle) * r;
+                drawSquareFlag(CTX, country, fx, fy, 24, t * 0.5);
+            });
+        }
+
+        function loop(timestamp) {
+            if (!gameState.lastFrameTime) gameState.lastFrameTime = timestamp;
+            const dt = timestamp - gameState.lastFrameTime;
+            gameState.lastFrameTime = timestamp;
+
+            if (dt > 0) gameState.fps = Math.round(1000 / dt);
+
+            // Clear Screen
+            CTX.clearRect(0, 0, CANVAS.width, CANVAS.height);
+
+            const size = Math.min(window.innerWidth, window.innerHeight);
+
+            drawFloatingBackgroundElements(size);
+
+            if (gameState.active) {
+                if (!gameState.paused) {
+                    updatePhysics();
+                }
+                
+                // Draw Arena
+                drawArena(size);
+
+                // Draw active bouncy square flags
+                gameState.flags.forEach(flag => flag.draw(CTX));
+
+                updateHUD();
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // --- GUI Operations ---
+        function updateHUD() {
+            document.getElementById("hud-remaining").innerText = gameState.flags.length;
+            document.getElementById("hud-round").innerText = gameState.round;
+            document.getElementById("hud-fps").innerText = gameState.fps;
+        }
+
+        function setScreen(screenId) {
+            document.querySelectorAll(".overlay-screen").forEach(screen => {
+                screen.classList.add("hidden");
+            });
+            if (screenId) document.getElementById(screenId).classList.remove("hidden");
+        }
+
+        function startGame() {
+            audio.init();
+            audio.playClick();
+            setScreen(null);
+
+            gameState.active = true;
+            gameState.paused = false;
+            document.getElementById("hud-container").style.pointerEvents = "auto";
+            document.getElementById("hud-container").style.opacity = "1";
+            document.getElementById("hud-pause-btn").innerText = "⏸";
+
+            initializeArena();
+        }
+
+        function togglePause() {
+            audio.playClick();
+            gameState.paused = !gameState.paused;
+            document.getElementById("hud-pause-btn").innerText = gameState.paused ? "▶" : "⏸";
+        }
+
+        function concludeGame(winner) {
+            gameState.active = false;
+            audio.playWin();
+
+            // Populate Victory Card
+            document.getElementById("winner-country-name").innerText = winner.country.name;
+
+            // Render winner badge inside overlay square canvas
+            const winCanvas = document.getElementById("winnerFlagCanvas");
+            const wCtx = winCanvas.getContext("2d");
+            wCtx.clearRect(0, 0, 130, 130);
+            drawSquareFlag(wCtx, winner.country, 65, 65, 52, 0);
+
+            document.getElementById("hud-container").style.opacity = "0";
+            document.getElementById("hud-container").style.pointerEvents = "none";
+
+            setScreen("winner-screen");
+        }
+
+        // --- Action Listeners ---
+        document.getElementById("play-btn").addEventListener("click", startGame);
+
+        document.getElementById("settings-btn").addEventListener("click", () => {
+            audio.playClick();
+            setScreen("settings-screen");
+        });
+
+        document.getElementById("settings-back-btn").addEventListener("click", () => {
+            audio.playClick();
+            physicsSettings.gravity = document.getElementById("gravity-strength").value / 100;
+            physicsSettings.bounciness = document.getElementById("physics-bounciness").value / 100;
+            physicsSettings.rotationSpeed = document.getElementById("arena-speed").value / 1000;
+            setScreen("home-screen");
+        });
+
+        document.getElementById("winner-play-again").addEventListener("click", startGame);
+        document.getElementById("winner-home").addEventListener("click", () => {
+            audio.playClick();
+            gameState.active = false;
+            setScreen("home-screen");
+        });
+
+        // HUD action controls
+        document.getElementById("hud-pause-btn").addEventListener("click", togglePause);
+        document.getElementById("hud-shake-btn").addEventListener("click", shakeArena);
+        document.getElementById("hud-restart-btn").addEventListener("click", () => {
+            audio.playClick();
+            startGame();
+        });
+        document.getElementById("hud-home-btn").addEventListener("click", () => {
+            audio.playClick();
+            gameState.active = false;
+            document.getElementById("hud-container").style.opacity = "0";
+            document.getElementById("hud-container").style.pointerEvents = "none";
+            setScreen("home-screen");
+        });
+
+        // Sound Toggles
+        document.getElementById("sound-toggle-btn").addEventListener("click", () => {
+            audio.init();
+            audio.soundEnabled = !audio.soundEnabled;
+            document.getElementById("sound-toggle-btn").innerText = audio.soundEnabled ? "🔊" : "🔇";
+            audio.playClick();
+        });
+
+        document.getElementById("music-toggle-btn").addEventListener("click", () => {
+            audio.init();
+            audio.musicEnabled = !audio.musicEnabled;
+            document.getElementById("music-toggle-btn").innerText = audio.musicEnabled ? "🎵" : "🔇";
+            audio.playClick();
+        });
+
+        document.getElementById("volume-sound").addEventListener("input", (e) => {
+            audio.soundVolume = e.target.value / 100;
+        });
+
+        document.getElementById("volume-music").addEventListener("input", (e) => {
+            audio.musicVolume = e.target.value / 100;
+        });
+
+        function toggleTheme() {
+            document.body.classList.toggle("light-mode");
+            const isDark = !document.body.classList.contains("light-mode");
+            document.getElementById("dark-mode").checked = isDark;
+            document.getElementById("theme-toggle-btn").innerText = isDark ? "🌙" : "☀️";
+        }
+
+        document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+            audio.playClick();
+            toggleTheme();
+        });
+
+        document.getElementById("dark-mode").addEventListener("change", () => {
+            audio.playClick();
+            toggleTheme();
+        });
+
+        // --- Initiate Engine Loop ---
+        resizeCanvas();
+        document.getElementById("hud-container").style.opacity = "0";
+        document.getElementById("hud-container").style.pointerEvents = "none";
+        setScreen("home-screen");
+
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
